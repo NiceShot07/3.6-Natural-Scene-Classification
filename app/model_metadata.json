@@ -1,0 +1,14 @@
+{
+  "experiment": "E03_mobilenetv2",
+  "image_size": 150,
+  "classes": [
+    "buildings",
+    "forest",
+    "glacier",
+    "mountain",
+    "sea",
+    "street"
+  ],
+  "model_sha256": "1c567e3c8cbfe4349b72587f784b49fdde2c695c4e0b8eac315fcf515031324b",
+  "tensorflow_version": "2.21.0"
+}
