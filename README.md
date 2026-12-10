@@ -1,73 +1,208 @@
 # 3.6 — Natural Scene Classification
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/NiceShot07/3.6-Natural-Scene-Classification/blob/main/Natural_Scene_Classification.ipynb)
+A Deep Learning project comparing a convolutional neural network trained from scratch with Transfer Learning for six-class scene classification.
 
-Proiect Deep Learning 3.6, realizat într-un notebook Google Colab. Calculele și descărcarea datasetului se execută pe mașina Colab. Nu sunt necesare PyCharm, un mediu virtual sau TensorFlow instalat pe laptop.
+**Author:** Barbu Cristian Mihail  
+**Programme:** Artificial Intelligence and Applied Computing
 
-## Deschidere și rulare
+## Project overview
 
-1. Apasă **Open in Colab** de mai sus pentru a deschide notebook-ul din repository.
-2. Alternativ, în Google Colab alege **Upload / Încărcare** și selectează `Natural_Scene_Classification.ipynb` descărcat din repository.
-3. Salvează notebook-ul în Google Drive, astfel încât să păstrezi modificările și rezultatele celulelor.
-4. Din **Runtime / Tip de mediu de execuție**, alege un GPU disponibil. Nu folosi un runtime local.
-5. Rulează celulele în ordine. Prima celulă de cod afișează dacă GPU-ul este disponibil.
-6. La final, descarcă arhiva generată cu tabelele, figurile și raportul de integritate. Spațiul temporar Colab se poate pierde la încheierea sesiunii.
+The project uses the Intel Image Classification dataset to classify images into six categories:
 
-Notebook-ul solicită conectarea la Google Drive înaintea antrenării. Rezultatele sunt salvate în `MyDrive/3.6-Natural-Scene-Classification/runs`, într-un director distinct pentru fiecare execuție. Imaginile sunt descărcate în spațiul temporar Colab; laptopul nu execută antrenarea. Dacă Kaggle solicită autentificare, folosește `kagglehub.login()` într-o celulă separată și nu include tokenul în codul public.
+- Buildings
+- Forest
+- Glacier
+- Mountain
+- Sea
+- Street
 
-## Conținutul notebook-ului
+Three experiments investigate the effect of data augmentation and pretrained features:
 
-- configurarea bibliotecilor și înregistrarea mediului;
-- descărcarea Intel Image Classification cu KaggleHub;
-- inventarierea imaginilor și verificarea decodării;
-- distribuția claselor, dimensiuni și exemple din antrenare;
-- detectarea duplicatelor exacte, suprapunerilor train/test și etichetelor contradictorii;
-- separarea train/validation, cu gruparea duplicatelor exacte;
-- pipeline TensorFlow pentru imagini RGB de 150 × 150 și loturi de 32;
-- CNN de referință antrenat de la zero, fără augmentare;
-- salvarea checkpointurilor, configurației, istoricului și curbelor de învățare;
-- evaluarea checkpointului ales pe validare și exportul experimentului într-o arhivă ZIP.
-- experimentul E02 cu augmentare și comparația checkpointurilor E01/E02 pe aceeași validare.
+| Experiment | Approach |
+|---|---|
+| E01 | Baseline CNN trained from scratch |
+| E02 | The same CNN with data augmentation |
+| E03 | ImageNet-pretrained MobileNetV2 with a frozen backbone and a trainable classifier |
 
-## Experimentul E01 — CNN de referință
+The project also includes t-SNE feature visualisation and a Streamlit application for classifying uploaded images.
 
-Validarea folosește aproximativ 20% din fiecare clasă a antrenării, cu seed 42. Duplicate exacte rămân în același subset; testul nu este folosit pentru alegerea modelului. Fișierele ilizibile opresc continuarea. Grupurile cu etichete contradictorii sunt excluse din ambele subseturi; pentru suprapunerile rămase sunt excluse copiile din antrenare, păstrând exemplarele din test. Fișierele originale nu sunt șterse. `excluded_images.csv` documentează excluderile; evaluarea finală folosește testul curățat, nu integral testul original.
+## Dataset and preparation
 
-Arhitectura include rescalare la [0, 1], două straturi Conv2D cu 32 și 64 de filtre, MaxPooling după fiecare convoluție, Flatten, Dropout(0.5) și șase ieșiri softmax. Optimizarea utilizează Adam, learning rate 0.001 și sparse categorical cross-entropy. Configurația inițială are 10 epoci, batch size 32 și seed 42.
+The dataset is [Intel Image Classification by Puneet Bansal](https://www.kaggle.com/datasets/puneet6060/intel-image-classification), recommended in the project brief.
 
-Antrenarea este blocată dacă nu este detectat un GPU în Colab. Checkpointul se alege după minimum `val_loss`; testul nu este evaluat în această etapă. Rezultatele apar la rularea notebook-ului; versiunea sursă nu conține rezultate de execuție.
+Data preparation includes:
 
-## Fișierele experimentului
+- Full image decoding to identify unreadable files.
+- SHA-256 checks based on decoded RGB pixels and image dimensions.
+- Detection of exact duplicates and conflicting labels.
+- Checks for identical content shared between subsets.
+- A reproducible validation split drawn only from training data.
 
-| Fișier | Conținut |
-| --- | --- |
-| `data_audit/` | Inventarul, figurile explorării și manifestele train/validation/test |
-| `config.json` | Hiperparametri, clase, dispozitive și amprentele manifestelor |
-| `requirements-runtime.txt` | Versiunile instalate în sesiunea Colab |
-| `architecture.txt` | Arhitectura și numărul de parametri |
-| `best.keras` | Modelul cu minimum loss pe validare |
-| `last.keras` | Modelul de la sfârșitul ultimei epoci salvate |
-| `history.csv`, `history.json` | Evoluția loss și accuracy pe train/validation |
-| `runtime.json` | Durata antrenării |
-| `validation_summary.json` | Epoca selectată și metricile pe validare |
-| `learning_curves.png` | Graficele antrenării |
+The audit identified 13 content groups with conflicting labels and three groups shared between the original training and test subsets. All cross-subset groups were covered by the conflicting-label exclusions.
 
-Checkpointurile și CSV-ul sunt actualizate la sfârșitul epocilor. Salvarea în Drive păstrează artefactele între sesiuni; reluarea antrenării nu este automată. Reexecutarea într-un director deja utilizat este blocată pentru a evita suprascrierea rezultatelor.
+A total of 26 images were excluded: 23 from training and three from test. Original dataset files were not modified.
 
-## Experimentul E02 — CNN cu augmentare
+The resulting subsets contain:
 
-Secțiunile 13–15 continuă după finalizarea E01 în aceeași sesiune Colab. Sunt păstrate arhitectura antrenabilă, manifestele și hiperparametrii. Rețeaua este inițializată din nou, fără continuarea modelului E01. Augmentarea folosește flip orizontal, rotație 0.05 și zoom 0.1 numai la antrenare. Validarea nu este augmentată.
+| Subset | Images |
+|---|---:|
+| Training | 11,208 |
+| Validation | 2,803 |
+| Test | 2,997 |
 
-E02 are director propriu în Drive, aceleași tipuri de checkpointuri și un tabel `comparison_E01_E02.csv`. Comparația folosește checkpointurile alese după minimum val_loss, nu accuracy maximă din istorice. Configurațiile și manifestele sunt verificate înainte de E02. Rezultatele E02 apar numai după rulare.
+Exact duplicates are kept together when creating the training and validation split. Relative-path manifests record the images used by each experiment.
 
-Transfer Learning, t-SNE și Streamlit fac parte din scopul proiectului complet și nu sunt incluse în această versiune.
+## Models and training
 
-## Surse
+### E01 — Baseline CNN
 
-- [Intel Image Classification — Puneet Bansal](https://www.kaggle.com/datasets/puneet6060/intel-image-classification), datasetul recomandat la 3.6.
-- [Intel Image Classification using CNNs and different Optimizers — Shanmuka Sadhu](https://medium.com/@shanmuka.sadhu/intel-image-classification-using-cnns-and-different-optimizers-8ba8b1ca514e), punctul de pornire pentru etapa CNN.
-- Costin Bădică, *30 Practical Deep Learning Projects*, 12 noiembrie 2026, secțiunile 1 și 3.6.
+The baseline contains:
 
-## GitHub
+- Two convolutional layers with 32 and 64 filters.
+- ReLU activations and max-pooling.
+- A Flatten feature layer.
+- Dropout with a rate of 0.5.
+- A six-class softmax output.
 
-Repository: [NiceShot07/3.6-Natural-Scene-Classification](https://github.com/NiceShot07/3.6-Natural-Scene-Classification). Notebook-ul și acest README sunt fișierele sursă ale versiunii curente. Datasetul și credențialele nu sunt publicate. Istoricul commiturilor documentează modificările succesive ale proiectului.
+It contains **517,062 trainable parameters** and uses no data augmentation.
+
+### E02 — CNN with augmentation
+
+E02 preserves the baseline architecture, data split and training settings. It adds random horizontal flips, rotations and zooms during training.
+
+Validation and test images are not augmented.
+
+### E03 — MobileNetV2 Transfer Learning
+
+E03 uses MobileNetV2 pretrained on ImageNet as a frozen feature extractor. Global average pooling, Dropout and a six-class classifier are added.
+
+Only **7,686 classifier parameters** are trained, out of **2,265,670 total parameters**. The convolutional backbone is not fine-tuned.
+
+### Shared settings
+
+- Input size: 150 × 150 RGB pixels.
+- Batch size: 32.
+- Training budget: 10 epochs.
+- Optimiser: Adam.
+- Learning rate: 0.001.
+- Loss: sparse categorical cross-entropy.
+- Random seed: 42.
+- Checkpoint selection: minimum validation loss.
+
+The application model is selected using validation results before final test evaluation.
+
+## Results
+
+### Validation
+
+| Experiment | Selected epoch | Validation loss | Validation accuracy |
+|---|---:|---:|---:|
+| E01 — Baseline CNN | 2 | 0.7012 | 74.74% |
+| E02 — Augmented CNN | 9 | 0.5441 | 80.81% |
+| E03 — MobileNetV2 | 6 | 0.2862 | 89.98% |
+
+Augmentation improved validation accuracy by **6.06 percentage points**. MobileNetV2 improved it by a further **9.17 percentage points** over E02.
+
+### Final test evaluation
+
+All models were evaluated on the same cleaned test set of 2,997 images.
+
+| Experiment | Test accuracy | Test loss | Macro-F1 |
+|---|---:|---:|---:|
+| E01 — Baseline CNN | 74.57% | 0.6994 | 0.7470 |
+| E02 — Augmented CNN | 81.75% | 0.5363 | 0.8192 |
+| E03 — MobileNetV2 | **89.36%** | **0.2844** | **0.8959** |
+
+MobileNetV2 correctly classified **2,678 images**, producing **319 errors**.
+
+The most frequent confusion was between glacier and mountain. Overall improvements do not imply that every per-class metric improved.
+
+The notebook includes learning curves, confusion matrices, per-class metrics and selected misclassified images.
+
+## Feature visualisation
+
+The t-SNE analysis compares E02 and E03 using the same balanced sample of 600 validation images: 100 distinct images per class.
+
+The pipeline applies:
+
+1. Feature extraction in inference mode.
+2. L2 normalisation.
+3. PCA reduction to 50 components.
+4. An independent two-dimensional t-SNE projection for each model.
+
+Labels are used only to colour the points.
+
+These plots support exploratory interpretation. Their axes, group sizes and distances between groups should not be compared numerically across the independent projections.
+
+## Running the notebook in Google Colab
+
+1. Open the project notebook in Google Colab.
+2. Select a GPU runtime for training.
+3. Run the required cells in order.
+4. Authorise Google Drive access when requested.
+5. Keep experiment artifacts in:
+
+   ```text
+   MyDrive/3.6-Natural-Scene-Classification/runs
+   ```
+
+The notebook contains both training stages and cells that load previously saved experiments. Restoration, t-SNE and application packaging cells reference specific experiment directories.
+
+To reuse these stages in another Drive account, provide the corresponding saved artifacts and adjust the directory paths.
+
+Changing explanatory text does not require retraining. Running all cells also executes the training stages.
+
+## Streamlit application
+
+The application uses the selected MobileNetV2 checkpoint to classify uploaded JPEG or PNG images.
+
+It displays:
+
+- The uploaded image.
+- The highest-scoring category.
+- Scores for all six categories.
+
+The model is cached in memory. Uploaded images are processed without explicit disk storage by the application.
+
+### Run locally
+
+From the repository root:
+
+```bash
+python -m pip install -r app/requirements.txt
+python -m streamlit run app/app.py
+```
+
+The application directory must contain:
+
+```text
+app/
+├── app.py
+├── model.keras
+├── model_metadata.json
+└── requirements.txt
+```
+
+Inference does not require retraining or a local GPU.
+
+## Limitations
+
+- The classifier always chooses one of the six known categories.
+- It cannot reliably reject unrelated images, such as animals or documents.
+- A high softmax score does not guarantee a correct prediction.
+- Reported performance concerns the cleaned Intel test set, not arbitrary external images.
+- Exact-content hashing does not generally detect near-duplicates.
+- Results are based on one run per configuration.
+- The Transfer Learning comparison changes both architecture and pretraining.
+- Fixed seeds support reproducibility but do not guarantee identical results across software versions or hardware.
+
+External demonstration images illustrate application behaviour and are not an additional accuracy benchmark.
+
+## References
+
+1. Costin Bădică. *30 Practical Deep Learning Projects*, Sections 1 and 3.6.
+2. Puneet Bansal. [Intel Image Classification](https://www.kaggle.com/datasets/puneet6060/intel-image-classification).
+3. Shanmuka Sadhu. [Intel Image Classification using CNNs and different Optimizers](https://medium.com/@shanmuka.sadhu/intel-image-classification-using-cnns-and-different-optimizers-8ba8b1ca514e).
+4. Sandler et al. [MobileNetV2: Inverted Residuals and Linear Bottlenecks](https://arxiv.org/abs/1801.04381), 2018.
+5. van der Maaten and Hinton. [Visualizing Data using t-SNE](https://www.jmlr.org/papers/v9/vandermaaten08a.html), 2008.
+6. TensorFlow. [Transfer Learning and fine-tuning](https://www.tensorflow.org/guide/keras/transfer_learning).
