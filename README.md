@@ -5,6 +5,15 @@ A Deep Learning project comparing a convolutional neural network trained from sc
 **Author:** Barbu Cristian Mihail  
 **Programme:** Artificial Intelligence and Applied Computing
 
+## Project materials
+
+- [Project notebook](Natural_Scene_Classification.ipynb)
+- [Open the notebook in Google Colab](https://colab.research.google.com/github/NiceShot07/3.6-Natural-Scene-Classification/blob/main/Natural_Scene_Classification.ipynb)
+- [Technical report — PDF](3.6_Natural_Scene_Classification_Technical_Report.pdf)
+- [Technical report — Word](3.6_Natural_Scene_Classification_Technical_Report.docx)
+- [Presentation — PowerPoint](3.6_Natural_Scene_Classification_Presentation.pptx)
+- [Streamlit application](https://36-natural-scene-classification-yq33ues55ub9agw3yoz4wa.streamlit.app/)
+
 ## Project overview
 
 The project uses the Intel Image Classification dataset to classify images into six categories:
@@ -16,7 +25,7 @@ The project uses the Intel Image Classification dataset to classify images into 
 - Sea
 - Street
 
-Three experiments investigate the effect of data augmentation and pretrained features:
+Three experiments investigate data augmentation and pretrained features:
 
 | Experiment | Approach |
 |---|---|
@@ -25,6 +34,24 @@ Three experiments investigate the effect of data augmentation and pretrained fea
 | E03 | ImageNet-pretrained MobileNetV2 with a frozen backbone and a trainable classifier |
 
 The project also includes t-SNE feature visualisation and a Streamlit application for classifying uploaded images.
+
+## Starting point and author contributions
+
+The baseline CNN is adapted from Shanmuka Sadhu's tutorial, [Intel Image Classification using CNNs and different Optimizers](https://medium.com/@shanmuka.sadhu/intel-image-classification-using-cnns-and-different-optimizers-8ba8b1ca514e), recommended in the project brief.
+
+The project implementation extends this starting point with:
+
+- An image integrity audit using full decoding and content-based SHA-256 hashes.
+- Detection of exact duplicates, conflicting labels and train/test overlaps.
+- Exclusion logs and validation splitting that keeps exact duplicates together.
+- Shared data manifests and configuration checks across experiments.
+- A comparison between the baseline CNN, augmentation and frozen-feature Transfer Learning.
+- Checkpoint selection using validation loss and persistent experiment artifacts.
+- Final test evaluation, per-class metrics, confusion matrices and error analysis.
+- t-SNE visualisation of CNN and MobileNetV2 representations.
+- A Streamlit application with model integrity checks and consistent preprocessing.
+
+MobileNetV2 and t-SNE are established methods used in the project. Their original publications and supporting documentation are cited in the references.
 
 ## Dataset and preparation
 
@@ -58,6 +85,8 @@ Exact duplicates are kept together when creating the training and validation spl
 
 The baseline contains:
 
+- Input images of 150 × 150 RGB pixels.
+- Internal pixel rescaling by 1/255.
 - Two convolutional layers with 32 and 64 filters.
 - ReLU activations and max-pooling.
 - A Flatten feature layer.
@@ -70,11 +99,13 @@ It contains **517,062 trainable parameters** and uses no data augmentation.
 
 E02 preserves the baseline architecture, data split and training settings. It adds random horizontal flips, rotations and zooms during training.
 
-Validation and test images are not augmented.
+The model starts from a new random initialisation rather than continuing E01. Validation and test images are not augmented.
 
 ### E03 — MobileNetV2 Transfer Learning
 
-E03 uses MobileNetV2 pretrained on ImageNet as a frozen feature extractor. Global average pooling, Dropout and a six-class classifier are added.
+E03 uses MobileNetV2 pretrained on ImageNet as a frozen feature extractor. It applies the same augmentation as E02, followed by internal pixel scaling to [-1, 1].
+
+Global average pooling, Dropout and a six-class classifier are added. The backbone operates in inference mode.
 
 Only **7,686 classifier parameters** are trained, out of **2,265,670 total parameters**. The convolutional backbone is not fine-tuned.
 
@@ -101,7 +132,7 @@ The application model is selected using validation results before final test eva
 | E02 — Augmented CNN | 9 | 0.5441 | 80.81% |
 | E03 — MobileNetV2 | 6 | 0.2862 | 89.98% |
 
-Augmentation improved validation accuracy by **6.06 percentage points**. MobileNetV2 improved it by a further **9.17 percentage points** over E02.
+Calculated from unrounded values, augmentation improved validation accuracy by **6.06 percentage points**. MobileNetV2 improved it by a further **9.17 percentage points** over E02.
 
 ### Final test evaluation
 
@@ -115,7 +146,12 @@ All models were evaluated on the same cleaned test set of 2,997 images.
 
 MobileNetV2 correctly classified **2,678 images**, producing **319 errors**.
 
-The most frequent confusion was between glacier and mountain. Overall improvements do not imply that every per-class metric improved.
+The most frequent confusion was between glacier and mountain:
+
+- 112 glacier images were predicted as mountain.
+- 50 mountain images were predicted as glacier.
+
+Overall improvements do not imply that every per-class metric improved.
 
 The notebook includes learning curves, confusion matrices, per-class metrics and selected misclassified images.
 
@@ -132,27 +168,62 @@ The pipeline applies:
 
 Labels are used only to colour the points.
 
-These plots support exploratory interpretation. Their axes, group sizes and distances between groups should not be compared numerically across the independent projections.
+These plots support exploratory interpretation. Their axes, group sizes and distances between groups should not be compared numerically across the independent projections. t-SNE optimisation loss is not a classification-performance metric.
 
 ## Running the notebook in Google Colab
 
-1. Open the project notebook in Google Colab.
-2. Select a GPU runtime for training.
-3. Run the required cells in order.
-4. Authorise Google Drive access when requested.
-5. Keep experiment artifacts in:
+### Environment and data preparation
 
-   ```text
-   MyDrive/3.6-Natural-Scene-Classification/runs
-   ```
+1. Open the notebook using the Google Colab link above.
+2. Select a hosted GPU runtime for training.
+3. Run the environment setup cell.
+4. Download the dataset through the notebook's KaggleHub cell.
+5. Run the image audit and data preparation cells to create the shared manifests.
+6. Authorise Google Drive access when requested.
 
-The notebook contains both training stages and cells that load previously saved experiments. Restoration, t-SNE and application packaging cells reference specific experiment directories.
+Persistent experiment artifacts are stored under:
 
-To reuse these stages in another Drive account, provide the corresponding saved artifacts and adjust the directory paths.
+```text
+MyDrive/3.6-Natural-Scene-Classification/runs
+```
 
-Changing explanatory text does not require retraining. Running all cells also executes the training stages.
+### Loading saved experiments
+
+The notebook combines training stages with cells that restore previously saved experiments. Some restoration, t-SNE and application packaging cells reference specific Drive directories.
+
+To reproduce analyses from saved experiments:
+
+1. Make the corresponding experiment folders available in your Google Drive.
+2. Preserve their internal file structure.
+3. Set the experiment-directory variables to the folders you intend to analyse.
+4. Initialise the environment and dataset variables required by the selected cells.
+5. Run the restoration and analysis cells in dependency order.
+
+Depending on the stage, required artifacts include:
+
+- `best.keras`
+- `config.json`
+- `history.json`
+- `validation_summary.json`
+- The associated data audit and CSV manifests.
+
+The original experiment archive is maintained separately in Google Drive and is not included in this repository. Access to those saved artifacts is required to restore the original runs.
+
+The packaged `app/model.keras` supports application inference, but it does not replace the checkpoints and artifacts for all three experiments.
+
+### Training new experiments
+
+To train new models, execute the training stages after preparing the environment and data. Before subsequent analysis, ensure that the directory variables refer to the intended experiment folders, because restoration cells can explicitly select older saved runs.
+
+Use the same manifests, class order, preprocessing and hyperparameters when comparing configurations.
+
+Running all cells also executes training. Reading saved results or changing explanatory text does not require retraining.
+
+New executions can produce different training durations and numerical results. Fixed seeds support reproducibility but do not guarantee identical outputs across hardware and software versions.
 
 ## Streamlit application
+
+[Open the published application](https://36-natural-scene-classification-yq33ues55ub9agw3yoz4wa.streamlit.app/)
 
 The application uses the selected MobileNetV2 checkpoint to classify uploaded JPEG or PNG images.
 
@@ -162,16 +233,24 @@ It displays:
 - The highest-scoring category.
 - Scores for all six categories.
 
-The model is cached in memory. Uploaded images are processed without explicit disk storage by the application.
+The model is cached in memory. The application checks its hash against the metadata and verifies the output class count.
+
+Images use RGB decoding and bilinear resizing consistent with evaluation. Normalisation is already included in the saved model.
+
+Uploaded images are sent to the application server for processing. The application code does not explicitly save them to disk.
 
 ### Run locally
 
-From the repository root:
+Download or clone this repository and open a terminal in its root directory.
+
+Using a Python environment compatible with the pinned dependencies, run:
 
 ```bash
 python -m pip install -r app/requirements.txt
 python -m streamlit run app/app.py
 ```
+
+The recorded deployment used Python 3.13.
 
 The application directory must contain:
 
@@ -183,7 +262,7 @@ app/
 └── requirements.txt
 ```
 
-Inference does not require retraining or a local GPU.
+Inference does not require retraining, the original training archives or a local GPU.
 
 ## Limitations
 
@@ -192,9 +271,10 @@ Inference does not require retraining or a local GPU.
 - A high softmax score does not guarantee a correct prediction.
 - Reported performance concerns the cleaned Intel test set, not arbitrary external images.
 - Exact-content hashing does not generally detect near-duplicates.
-- Results are based on one run per configuration.
+- The reported comparison uses one selected run per configuration and does not provide a multi-seed statistical evaluation.
 - The Transfer Learning comparison changes both architecture and pretraining.
 - Fixed seeds support reproducibility but do not guarantee identical results across software versions or hardware.
+- Restoring the original experiments requires the corresponding saved Drive artifacts.
 
 External demonstration images illustrate application behaviour and are not an additional accuracy benchmark.
 
